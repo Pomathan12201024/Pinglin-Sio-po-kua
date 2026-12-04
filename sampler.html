@@ -646,6 +646,78 @@
             background: var(--earth);
         }
 
+        .random-btn {
+            padding: 0 12px;
+            background: var(--tea);
+            color: white;
+            white-space: nowrap;
+        }
+
+        /* 隨機拼貼二次確認 */
+        .random-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 9998;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.55);
+        }
+
+        .random-modal.active {
+            display: flex;
+        }
+
+        .random-dialog {
+            width: min(330px, 100%);
+            padding: 20px;
+            border-radius: 17px;
+            background: var(--white);
+            box-shadow: 0 10px 32px rgba(0,0,0,0.25);
+        }
+
+        .random-dialog h3 {
+            margin: 0 0 9px;
+            color: var(--forest);
+            font-size: 1rem;
+        }
+
+        .random-dialog p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.82rem;
+            line-height: 1.55;
+        }
+
+        .random-dialog-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 18px;
+        }
+
+        .random-dialog-actions button {
+            min-height: 34px;
+            padding: 0 14px;
+            border: 0;
+            border-radius: 18px;
+            font: inherit;
+            font-size: 0.78rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .random-cancel {
+            background: var(--paper);
+            color: var(--forest);
+        }
+
+        .random-confirm {
+            background: var(--forest);
+            color: white;
+        }
+
         /* 拖曳提示 */
 
         .drag-ghost {
@@ -1121,10 +1193,25 @@
             <button class="confirm-btn" id="confirmBtn" disabled>
                 ▶ 確認拼貼
             </button>
+            <button class="random-btn" id="randomBtn" type="button">
+                Random
+            </button>
         </div>
 
     </section>
 
+</div>
+
+<!-- 隨機拼貼二次確認 -->
+<div class="random-modal" id="randomModal" role="dialog" aria-modal="true" aria-labelledby="randomModalTitle" aria-describedby="randomModalDescription">
+    <div class="random-dialog">
+        <h3 id="randomModalTitle">隨機生成聲音拼貼？</h3>
+        <p id="randomModalDescription">系統將隨機挑選聲音素材，組合成一段新的聲音拼貼。相褒歌最多選入一段。確定後會取代目前的拼貼內容。</p>
+        <div class="random-dialog-actions">
+            <button class="random-cancel" id="randomCancel" type="button">取消</button>
+            <button class="random-confirm" id="randomConfirm" type="button">確定</button>
+        </div>
+    </div>
 </div>
 
 
@@ -1185,6 +1272,11 @@
             collage: "聲音拼貼",
             dropHint: "長按素材並拖曳至此",
             clear: "清空",
+            random: "隨機",
+            randomTitle: "隨機生成聲音拼貼？",
+            randomDescription: "系統將隨機挑選 3～6 個田野聲音版本，並有機會加入一段相褒歌。確定後會取代目前的拼貼內容。",
+            randomCancel: "取消",
+            randomConfirm: "確定",
             confirm: "▶ 確認拼貼",
             stop: "■ 停止拼貼",
             remove: "移除",
@@ -1224,6 +1316,11 @@
             collage: "Sound Collage",
             dropHint: "Press and hold a sound, then drag it here",
             clear: "Clear",
+            random: "Random",
+            randomTitle: "Generate a random sound collage?",
+            randomDescription: "The system will randomly select 3–6 field-sound versions and may include one Sio-Po-Kua recording. Confirming will replace your current collage.",
+            randomCancel: "Cancel",
+            randomConfirm: "Confirm",
             confirm: "▶ Play Collage",
             stop: "■ Stop Collage",
             remove: "Remove",
@@ -1302,6 +1399,11 @@
         if (!currentMaterial) versionLabel.textContent = tr("original");
 
         document.getElementById("clearBtn").textContent = tr("clear");
+        document.getElementById("randomBtn").textContent = tr("random");
+        document.getElementById("randomModalTitle").textContent = tr("randomTitle");
+        document.getElementById("randomModalDescription").textContent = tr("randomDescription");
+        document.getElementById("randomCancel").textContent = tr("randomCancel");
+        document.getElementById("randomConfirm").textContent = tr("randomConfirm");
         document.getElementById("confirmBtn").textContent = collagePlaying ? tr("stop") : tr("confirm");
         document.getElementById("tourPrev").textContent = tr("previous");
         document.getElementById("tourSkip").textContent = tr("skip");
@@ -1452,6 +1554,10 @@
 
     const confirmBtn = document.getElementById("confirmBtn");
     const clearBtn = document.getElementById("clearBtn");
+    const randomBtn = document.getElementById("randomBtn");
+    const randomModal = document.getElementById("randomModal");
+    const randomCancel = document.getElementById("randomCancel");
+    const randomConfirm = document.getElementById("randomConfirm");
 
 
     /* =================================================
@@ -2350,6 +2456,91 @@
         updateSioCardStates();
     }
 
+    /* =================================================
+       隨機生成拼貼
+       隨機挑選 3～6 個田野聲音版本；相褒歌有機會加入一段。
+       確認後才取代現有內容，取消不會改變原拼貼。
+    ================================================= */
+
+    function openRandomModal() {
+        randomModal.classList.add("active");
+        randomCancel.focus();
+    }
+
+    function closeRandomModal() {
+        randomModal.classList.remove("active");
+    }
+
+    function shuffleArray(array) {
+        const result = [...array];
+        for (let i = result.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [result[i], result[j]] = [result[j], result[i]];
+        }
+        return result;
+    }
+
+    function createCollageEntry(item, version) {
+        return {
+            id: item.id,
+            type: item.type || "field",
+            title: item.title,
+            titleEn: item.titleEn,
+            image: item.image || "",
+            version: version,
+            audio: item.type === "sio"
+                ? item.audio
+                : (version === "original" ? item.collageOriginal : item.collageProcessed)
+        };
+    }
+
+    function generateRandomCollage() {
+        const candidates = materials.flatMap(item => [
+            { item, version: "original" },
+            { item, version: "processed" }
+        ]);
+        const fieldCount = 3 + Math.floor(Math.random() * 4);
+        const selectedFields = shuffleArray(candidates).slice(0, fieldCount);
+
+        const newItems = selectedFields.map(({ item, version }) =>
+            createCollageEntry(item, version)
+        );
+
+        // 相褒歌可不加入；若加入，六段中隨機選一段，最多一段。
+        if (Math.random() < 0.5) {
+            const song = sioSongs[Math.floor(Math.random() * sioSongs.length)];
+            newItems.push(createCollageEntry(song, "sio"));
+        }
+
+        collageItems = newItems;
+        sortCollageItems();
+
+        document.querySelectorAll(".material-card").forEach(card => {
+            const selected = collageItems.some(item => item.id === card.dataset.id);
+            card.classList.toggle("selected", selected);
+        });
+
+        if (collagePlaying) stopCollage();
+        renderCollage();
+        updateSioCardStates();
+    }
+
+    randomBtn.addEventListener("click", openRandomModal);
+    randomCancel.addEventListener("click", closeRandomModal);
+    randomConfirm.addEventListener("click", () => {
+        if (collagePlaying) stopCollage();
+        generateRandomCollage();
+        closeRandomModal();
+    });
+    randomModal.addEventListener("click", event => {
+        if (event.target === randomModal) closeRandomModal();
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && randomModal.classList.contains("active")) {
+            closeRandomModal();
+        }
+    });
+
     clearBtn.addEventListener("click", () => {
         if (collagePlaying) stopCollage();
 
@@ -2465,4 +2656,4 @@
 </script>
 
 </body>
-</html>
+    </html>
