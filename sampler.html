@@ -2556,16 +2556,97 @@
 
 
     /* =================================================
-       拼貼播放：同步播放各素材的節奏版本
+       拼貼播放：依素材用途分層播放
+
+       環境底音：持續循環
+       短音效：播放一次，安排在相褒歌中段
+       Hit / Hi-hat：每 8–18 秒隨機觸發，避免連續重複同一種
+       相褒歌：不循環，作為整段拼貼的播放長度
     ================================================= */
+
+    const collageSoundTypes = {
+        environment: new Set([
+            "single_1:original",
+            "single_2:original",
+            "single_3:original",
+            "single_3:processed",
+            "single_5:processed"
+        ]),
+        oneShot: new Set([
+            "single_2:processed",
+            "single_5:original"
+        ]),
+        hits: new Set([
+            "single_1:processed",
+            "single_4:original",
+            "single_4:processed"
+        ])
+    };
+
+    function getCollageSoundType(item) {
+        if (item.type === "sio") return "voice";
+
+        const key = `${item.id}:${item.version}`;
+        if (collageSoundTypes.environment.has(key)) return "environment";
+        if (collageSoundTypes.oneShot.has(key)) return "oneShot";
+        if (collageSoundTypes.hits.has(key)) return "hit";
+
+        // 若日後新增素材版本但尚未分類，先以短音效方式處理，
+        // 避免未分類素材意外變成持續循環的背景聲。
+        return "oneShot";
+    }
 
     function disposeCollagePlayers() {
         tonePlayers.forEach(player => {
-            player.stop();
-            player.dispose();
+            try {
+                player.stop();
+                player.dispose();
+            } catch (error) {
+                console.warn("清理拼貼播放器時發生問題：", error);
+            }
         });
 
         tonePlayers = [];
+    }
+
+    function scheduleOneShot(player, atSeconds) {
+        Tone.Transport.scheduleOnce(time => {
+            if (!collagePlaying) return;
+            player.start(time);
+        }, Math.max(0, atSeconds));
+    }
+
+    function scheduleRandomHits(hitPlayers, endSeconds = null) {
+        if (hitPlayers.length === 0) return;
+
+        let previousHit = null;
+
+        const scheduleNext = () => {
+            if (!collagePlaying) return;
+
+            const interval = 8 + Math.random() * 10;
+            const nextTime = Tone.Transport.seconds + interval;
+
+            // 有相褒歌時，只安排在相褒歌結束之前的 Hit。
+            if (endSeconds !== null && nextTime >= endSeconds) return;
+
+            Tone.Transport.scheduleOnce(time => {
+                if (!collagePlaying) return;
+
+                let candidates = hitPlayers.filter(player => player !== previousHit);
+                if (candidates.length === 0) candidates = hitPlayers;
+
+                const selected = candidates[
+                    Math.floor(Math.random() * candidates.length)
+                ];
+
+                selected.start(time);
+                previousHit = selected;
+                scheduleNext();
+            }, nextTime);
+        };
+
+        scheduleNext();
     }
 
     async function startCollage() {
@@ -2576,26 +2657,81 @@
 
             Tone.Transport.stop();
             Tone.Transport.cancel();
+            Tone.Transport.position = 0;
 
             disposeCollagePlayers();
 
+            const environmentPlayers = [];
+            const oneShotPlayers = [];
+            const hitPlayers = [];
+            let voicePlayer = null;
+
             collageItems.forEach(item => {
+                const soundType = getCollageSoundType(item);
                 const player = new Tone.Player({
                     url: item.audio,
-                    loop: true
+                    loop: soundType === "environment"
                 }).toDestination();
 
-                player.sync().start(0);
                 tonePlayers.push(player);
+
+                if (soundType === "environment") {
+                    environmentPlayers.push(player);
+                } else if (soundType === "oneShot") {
+                    oneShotPlayers.push(player);
+                } else if (soundType === "hit") {
+                    hitPlayers.push(player);
+                } else if (soundType === "voice") {
+                    voicePlayer = player;
+                }
             });
 
+            // 等待所有選取的音檔載入，才能準確取得相褒歌長度並安排事件。
             await Tone.loaded();
 
-            Tone.Transport.start();
+            const hasVoice = Boolean(voicePlayer);
+            const voiceDuration = hasVoice ? voicePlayer.buffer.duration : null;
 
             collagePlaying = true;
             confirmBtn.textContent = tr("stop");
             confirmBtn.classList.add("playing");
+
+            // 環境底音從頭開始並持續循環。
+            environmentPlayers.forEach(player => {
+                player.sync().start(0);
+            });
+
+            if (hasVoice) {
+                // 相褒歌只播放一次，並以其音檔長度作為整段拼貼的終點。
+                Tone.Transport.scheduleOnce(time => {
+                    if (collagePlaying) voicePlayer.start(time);
+                }, 0);
+
+                // 短音效各播放一次，落在相褒歌全長的 35%–65% 區間。
+                oneShotPlayers.forEach(player => {
+                    const position = 0.35 + Math.random() * 0.30;
+                    scheduleOneShot(player, voiceDuration * position);
+                });
+
+                // Hit 以 8–18 秒的隨機間隔出現，不建立固定拍點。
+                scheduleRandomHits(hitPlayers, voiceDuration);
+
+                // 相褒歌結束時，停止整個拼貼與所有排程。
+                Tone.Transport.scheduleOnce(() => {
+                    if (collagePlaying) stopCollage();
+                }, voiceDuration);
+            } else {
+                // 沒有選相褒歌時，保留手動停止模式。
+                // 短音效仍各播放一次，安排在開始後 8–18 秒內。
+                oneShotPlayers.forEach(player => {
+                    scheduleOneShot(player, 8 + Math.random() * 10);
+                });
+
+                // 沒有主唱長度限制時，Hit 持續以隨機間隔觸發。
+                scheduleRandomHits(hitPlayers, null);
+            }
+
+            Tone.Transport.start();
 
         } catch (error) {
             console.error("拼貼播放失敗：", error);
@@ -2603,13 +2739,19 @@
 
             Tone.Transport.stop();
             Tone.Transport.cancel();
+            Tone.Transport.position = 0;
             disposeCollagePlayers();
+
+            collagePlaying = false;
+            confirmBtn.textContent = tr("confirm");
+            confirmBtn.classList.remove("playing");
         }
     }
 
     function stopCollage() {
         Tone.Transport.stop();
         Tone.Transport.cancel();
+        Tone.Transport.position = 0;
 
         disposeCollagePlayers();
 
