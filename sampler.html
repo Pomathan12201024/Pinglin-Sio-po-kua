@@ -1395,8 +1395,20 @@
         if (sioHeading) sioHeading.textContent = tr("sioSection");
         if (sioRule) sioRule.textContent = tr("sioRule");
 
-        // 尚未選取素材時，也要更新主畫面預設的版本標籤。
-        if (!currentMaterial) versionLabel.textContent = tr("original");
+        // 相褒歌沒有「原始／加工」版本，切換語言時也必須保持隱藏。
+        if (currentMaterial && currentMaterial.type === "sio") {
+            versionLabel.hidden = true;
+            versionLabel.style.display = "none";
+        } else if (currentMaterial) {
+            versionLabel.hidden = false;
+            versionLabel.style.display = "inline-block";
+            versionLabel.textContent =
+                currentVersion === "original" ? tr("original") : tr("processed");
+        } else {
+            versionLabel.hidden = true;
+            versionLabel.style.display = "none";
+            versionLabel.textContent = tr("original");
+        }
 
         document.getElementById("clearBtn").textContent = tr("clear");
         document.getElementById("randomBtn").textContent = tr("random");
@@ -1934,12 +1946,14 @@
             document.getElementById("placeholderTitle").textContent = materialName(item);
             document.getElementById("placeholderDescription").textContent = materialDescription(item);
             versionLabel.hidden = true;
+            versionLabel.style.display = "none";
         } else {
             mainImage.src = item.image;
             mainImage.alt = materialName(item);
             mainImage.style.display = "block";
             mainPlaceholder.style.display = "none";
             versionLabel.hidden = false;
+            versionLabel.style.display = "inline-block";
             versionLabel.textContent =
                 version === "original" ? tr("original") : tr("processed");
         }
