@@ -1189,6 +1189,25 @@
             .mobile-dock .tour-controls { margin-top: 6px; gap: 4px; }
             .mobile-dock .tour-controls button { padding: 6px 8px; font-size: .72rem; white-space: nowrap; }
         }
+    
+        /* v10: immediate pickup feedback and balanced action widths */
+        .drag-ghost { z-index: 10005; }
+        .drag-ghost.pickup-effect {
+            animation: pickup-pop 260ms ease-out both;
+            outline: 3px solid #F5F4EC;
+        }
+        @keyframes pickup-pop {
+            0% { transform: translate(-50%, -50%) scale(.55); opacity: .4; }
+            65% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: .9; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .drag-ghost.pickup-effect { animation: none; }
+        }
+        .sio-card { cursor: pointer; }
+        .collage-actions .clear-btn,
+        .collage-actions .random-btn { flex: 1 1 0; min-width: 0; padding-inline: 5px; }
+        .collage-actions .confirm-btn { flex: 2.4 1 0; min-width: 0; padding-inline: 5px; }
     </style>
 </head>
 
@@ -1257,7 +1276,7 @@
 
         <div class="drop-area" id="dropArea">
             <div class="drop-hint" id="dropHint">
-                長按素材並拖曳至此
+                長按田野素材至縮圖出現，再拖曳至此；相褒歌直接點選
             </div>
         </div>
 
@@ -1387,8 +1406,8 @@
             tour: [
                 ["① 聆聽一個聲音", "請點選右側任意一張田野聲音素材卡，看看左側介紹，並聽聽它的聲音。"],
                 ["② 切換聲音版本", "請在剛才選擇的素材卡上按住左右滑動，切換原始聲音與加工版，聽聽兩者有什麼不同。"],
-                ["③ 加入田野聲音", "選好喜歡的版本後，請長按素材卡並拖曳到下方「聲音拼貼」區。"],
-                ["④ 加入一段相褒歌", "請點選並聆聽一段相褒歌，再長按該段並拖曳到拼貼區。相褒歌 1～2 是田野採集紀錄，3～6 是相褒歌延伸創作；拼貼中最多加入一段。"],
+                ["③ 加入田野聲音", "選好喜歡的版本後，請長按素材卡，等縮圖出現後，再將縮圖拖曳到下方「聲音拼貼」區並放開。"],
+                ["④ 加入一段相褒歌", "請點選一段相褒歌或延伸創作，即可試聽並加入拼貼區。點選其他段落即可直接更換，拼貼中最多保留一段。相褒歌 1～2 為田野採集紀錄，其餘四段為延伸創作。"],
                 ["⑤ 調整你的拼貼", "再加入一個不同的聲音，或按下拼貼卡片上的「×」移除聲音，試著調整你的組合。"],
                 ["⑥ 播放你的作品", "完成後，請按下下方「確認拼貼」，聆聽你組合出的聲音作品。"]
             ],
@@ -1409,7 +1428,7 @@
             play: "▶ Play",
             pause: "Ⅱ Pause",
             collage: "Sound Collage",
-            dropHint: "Press and hold a sound, then drag it here",
+            dropHint: "Hold a field sound until its thumbnail appears, then drag it here. Tap a Sio-Po-Kua card to add it.",
             clear: "Clear",
             random: "Random",
             randomTitle: "Generate a random sound collage?",
@@ -1435,8 +1454,8 @@
             tour: [
                 ["① Listen to a Sound", "Tap any field-sound card on the right. Read its description and listen to the sound."],
                 ["② Switch Sound Versions", "Press and hold the selected sound card while swiping horizontally to switch between the original and processed versions. Listen to the difference."],
-                ["③ Add a Field Sound", "Choose a version, then press and hold its card and drag it into the Sound Collage area below."],
-                ["④ Add a Sio-Po-Kua Recording", "Tap a Sio-Po-Kua recording to preview it, then press and hold it and drag it into the collage. Recordings 1–2 are field recordings; 3–6 are Sio-Po-Kua-inspired original creations. Only one can be added."],
+                ["③ Add a Field Sound", "Choose a version, press and hold its card until a thumbnail appears, then drag the thumbnail into the Sound Collage area below and release."],
+                ["④ Add a Sio-Po-Kua Recording", "Tap a Sio-Po-Kua recording or inspired creation to preview and add it to the collage. Tap another to replace it directly. Only one can be included. The first two are field recordings; the other four are inspired creations."],
                 ["⑤ Adjust Your Collage", "Add another different sound, or tap the × on a collage card to remove it. Try adjusting your combination."],
                 ["⑥ Play Your Creation", "When you are ready, press “Play Collage” below and listen to the soundscape you created."]
             ],
@@ -1882,8 +1901,8 @@
             if (collageTarget) {
                 const collageRect = collageTarget.getBoundingClientRect();
                 const arrowText = currentLang === "en"
-                    ? (currentTourStep === 4 ? "↓ Add or remove sounds here" : "↓ Drag sounds here")
-                    : (currentTourStep === 4 ? "↓ 在這裡新增或移除聲音" : "↓ 將聲音拖曳到這裡");
+                    ? (currentTourStep === 3 ? "↓ Selected recording appears here" : currentTourStep === 4 ? "↓ Add or remove sounds here" : "↓ Drag sounds here")
+                    : (currentTourStep === 3 ? "↓ 選取的段落會出現在這裡" : currentTourStep === 4 ? "↓ 在這裡新增或移除聲音" : "↓ 將聲音拖曳到這裡");
                 tourActionArrow.textContent = arrowText;
                 tourActionArrow.style.display = "block";
                 tourActionArrow.style.left = Math.max(
@@ -2070,118 +2089,24 @@
         const selectedSong = collageItems.find(item => item.type === "sio");
         document.querySelectorAll(".sio-card").forEach(card => {
             const isSelected = selectedSong && selectedSong.id === card.dataset.id;
-            const unavailable = selectedSong && selectedSong.id !== card.dataset.id;
             card.classList.toggle("selected", !!isSelected);
-            card.classList.toggle("unavailable", !!unavailable);
+            card.classList.remove("unavailable");
             card.setAttribute("aria-pressed", isSelected ? "true" : "false");
-            card.title = unavailable
-                ? (currentLang === "en"
-                    ? "Remove the selected Sio-Po-Kua recording before adding another."
-                    : "請先移除已加入的相褒歌，才能更換段落。")
-                : (sioSongs.find(song => song.id === card.dataset.id) ? materialName(sioSongs.find(song => song.id === card.dataset.id)) : "");
+            card.title = currentLang === "en" ? "Tap to select or replace" : "點選加入或更換";
         });
     }
 
     function attachSioCardEvents(card, song) {
-        let startX = 0, startY = 0, startTime = 0;
-        let active = false, longPressed = false, moved = false, dragging = false;
-        let pointerId = null, timer = null, ghost = null;
-
-        const clearState = () => {
-            clearTimeout(timer);
-            timer = null;
-            card.classList.remove("dragging");
-            dropArea.classList.remove("drag-over");
-            if (ghost) { ghost.remove(); ghost = null; }
-            dragging = false;
-        };
-
-        card.addEventListener("contextmenu", event => event.preventDefault());
-        card.addEventListener("pointerdown", event => {
-            if (event.pointerType === "mouse" && event.button !== 0) return;
-            if (active) return;
-            event.preventDefault();
-            active = true;
-            pointerId = event.pointerId;
-            startX = event.clientX;
-            startY = event.clientY;
-            startTime = Date.now();
-            longPressed = false;
-            moved = false;
-            dragging = false;
-            try { card.setPointerCapture(event.pointerId); } catch (error) {}
-            timer = setTimeout(() => {
-                if (active && pointerId === event.pointerId) longPressed = true;
-            }, LONG_PRESS_TIME);
+        let lastTap = 0;
+        card.addEventListener("click", () => {
+            const now = Date.now();
+            if (now - lastTap < 350) return;
+            lastTap = now;
+            addToCollage(song, "sio");
+            completeTourTask(3);
+            updateMainDisplay(song, "sio");
+            togglePreview(song, "sio");
         });
-
-        card.addEventListener("pointermove", event => {
-            if (!active || event.pointerId !== pointerId) return;
-            const dx = event.clientX - startX, dy = event.clientY - startY;
-            if (Math.abs(dx) > MOVE_CANCEL_DISTANCE || Math.abs(dy) > MOVE_CANCEL_DISTANCE) moved = true;
-
-            if (longPressed && moved) {
-                if (!dragging) {
-                    dragging = true;
-                    card.classList.add("dragging");
-                    ghost = document.createElement("div");
-                    ghost.className = "drag-ghost";
-                    ghost.style.width = "110px";
-                    ghost.style.height = "58px";
-                    ghost.style.display = "flex";
-                    ghost.style.alignItems = "center";
-                    ghost.style.justifyContent = "center";
-                    ghost.style.background = "white";
-                    ghost.style.color = "var(--forest)";
-                    ghost.style.fontWeight = "bold";
-                    ghost.textContent = materialName(song);
-                    document.body.appendChild(ghost);
-                }
-                if (ghost) {
-                    ghost.style.left = event.clientX + "px";
-                    ghost.style.top = event.clientY + "px";
-                }
-                const rect = dropArea.getBoundingClientRect();
-                dropArea.classList.toggle("drag-over",
-                    event.clientX >= rect.left && event.clientX <= rect.right &&
-                    event.clientY >= rect.top && event.clientY <= rect.bottom);
-            }
-        });
-
-        card.addEventListener("pointerup", event => {
-            if (!active || event.pointerId !== pointerId) return;
-            const elapsed = Date.now() - startTime;
-            const dx = event.clientX - startX, dy = event.clientY - startY;
-            active = false;
-            pointerId = null;
-            clearTimeout(timer);
-            timer = null;
-
-            if (dragging) {
-                const rect = dropArea.getBoundingClientRect();
-                const over = event.clientX >= rect.left && event.clientX <= rect.right &&
-                    event.clientY >= rect.top && event.clientY <= rect.bottom;
-                if (over) addToCollage(song, "sio");
-                clearState();
-                return;
-            }
-
-            clearState();
-            if (!longPressed && !moved && elapsed < LONG_PRESS_TIME &&
-                Math.abs(dx) < SWIPE_DISTANCE && Math.abs(dy) < MOVE_CANCEL_DISTANCE) {
-                updateMainDisplay(song, "sio");
-                togglePreview(song, "sio");
-            }
-        });
-
-        const cancel = event => {
-            if (event.pointerId !== pointerId) return;
-            active = false;
-            pointerId = null;
-            clearState();
-        };
-        card.addEventListener("pointercancel", cancel);
-        card.addEventListener("lostpointercapture", cancel);
     }
 
     /* =================================================
@@ -2397,7 +2322,16 @@
 
             longPressTimer = setTimeout(() => {
                 if (pointerActive && activePointerId === event.pointerId) {
+                    if (moved || swiped) return;
                     longPressed = true;
+                    dragging = true;
+                    card.classList.add("dragging");
+                    ghost = document.createElement("img");
+                    ghost.src = item.image;
+                    ghost.className = "drag-ghost pickup-effect";
+                    ghost.style.left = pointerStartX + "px";
+                    ghost.style.top = pointerStartY + "px";
+                    document.body.appendChild(ghost);
                 }
             }, LONG_PRESS_TIME);
         });
@@ -2615,8 +2549,10 @@
         );
         if (alreadyExists) return;
 
-        if (item.type === "sio" && collageItems.some(selected => selected.type === "sio")) {
-            return;
+        if (item.type === "sio") {
+            // Changing the master recording invalidates the old playback and pending loads.
+            stopCollage();
+            collageItems = collageItems.filter(selected => selected.type !== "sio");
         }
 
         collageItems.push({
