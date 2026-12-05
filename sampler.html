@@ -754,6 +754,46 @@
             pointer-events: none;
         }
 
+        .tour-extra-highlight {
+            position: fixed;
+            z-index: 10001;
+            display: none;
+            border: 3px solid var(--forest);
+            border-radius: 14px;
+            box-shadow: 0 0 0 4px rgba(245, 244, 236, 0.95),
+                        0 0 18px rgba(56, 92, 69, 0.38);
+            pointer-events: none;
+            box-sizing: border-box;
+        }
+
+        .tour-action-arrow {
+            position: absolute;
+            z-index: 10001;
+            display: none;
+            transform: translateX(-50%);
+            padding: 7px 13px;
+            border-radius: 18px;
+            background: var(--forest);
+            color: #fff;
+            font-size: 0.78rem;
+            font-weight: bold;
+            line-height: 1.3;
+            white-space: nowrap;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.22);
+            pointer-events: none;
+        }
+
+        .tour-action-arrow::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            bottom: -7px;
+            width: 12px;
+            height: 12px;
+            background: var(--forest);
+            transform: translateX(-50%) rotate(45deg);
+        }
+
         .tour-bubble {
             position: absolute;
             z-index: 10002;
@@ -1215,6 +1255,19 @@
     </div>
 </div>
 
+<!-- 略過教學二次確認 -->
+<div class="random-modal" id="skipConfirmModal" role="dialog" aria-modal="true"
+     aria-labelledby="skipConfirmTitle" aria-describedby="skipConfirmDescription">
+    <div class="random-dialog">
+        <h3 id="skipConfirmTitle">確定要略過教學嗎？</h3>
+        <p id="skipConfirmDescription">略過後將直接關閉操作教學。你仍可隨時點擊右上角的「？」重新查看教學。</p>
+        <div class="random-dialog-actions">
+            <button class="random-cancel" id="skipConfirmCancel" type="button">返回教學</button>
+            <button class="random-confirm" id="skipConfirmYes" type="button">確定略過</button>
+        </div>
+    </div>
+</div>
+
 
 <!-- 逐步操作導覽 -->
 <div class="tour-overlay" id="tourOverlay">
@@ -1223,6 +1276,8 @@
     <div class="tour-shade" id="shadeLeft"></div>
     <div class="tour-shade" id="shadeRight"></div>
     <div class="tour-shade" id="shadeBottom"></div>
+    <div class="tour-action-arrow" id="tourActionArrow" aria-hidden="true"></div>
+    <div class="tour-extra-highlight" id="tourExtraHighlight" aria-hidden="true"></div>
 
     <div class="tour-bubble" id="tourBubble">
 
@@ -1285,14 +1340,18 @@
             sioRule: "六段擇一",
             sioRecording: "相褒歌錄音",
             previous: "上一步",
-            skip: "略過",
+            skip: "全部略過",
+            skipConfirmTitle: "確定要略過教學嗎？",
+            skipConfirmDescription: "略過後將直接關閉操作教學。你仍可隨時點擊右上角的「？」重新查看教學。",
+            skipConfirmCancel: "返回教學",
+            skipConfirmYes: "確定略過",
             next: "下一步 →",
             finish: "完成 ✓",
             count: n => `已放入 ${n} 個素材`,
             step: (n, total) => `步驟 ${n} / ${total}`,
             tour: [
                 ["① 聆聽一個聲音", "請點選右側任意一張田野聲音素材卡，看看左側介紹，並聽聽它的聲音。"],
-                ["② 切換聲音版本", "請在剛才選擇的素材卡上左右滑動，切換原始聲音與加工版，聽聽兩者有什麼不同。"],
+                ["② 切換聲音版本", "請在剛才選擇的素材卡上按住左右滑動，切換原始聲音與加工版，聽聽兩者有什麼不同。"],
                 ["③ 加入田野聲音", "選好喜歡的版本後，請長按素材卡並拖曳到下方「聲音拼貼」區。"],
                 ["④ 加入一段相褒歌", "請點選並聆聽一段相褒歌，再長按該段並拖曳到拼貼區。相褒歌 1～2 是田野採集紀錄，3～6 是相褒歌延伸創作；拼貼中最多加入一段。"],
                 ["⑤ 調整你的拼貼", "再加入一個不同的聲音，或按下拼貼卡片上的「×」移除聲音，試著調整你的組合。"],
@@ -1329,14 +1388,18 @@
             sioRule: "Choose one of six",
             sioRecording: "Sio-Po-Kua recording",
             previous: "Previous",
-            skip: "Skip",
+            skip: "Skip Tutorial",
+            skipConfirmTitle: "Skip the tutorial?",
+            skipConfirmDescription: "Skipping will close the tutorial. You can reopen it anytime using the “?” button in the top-right corner.",
+            skipConfirmCancel: "Back to tutorial",
+            skipConfirmYes: "Skip tutorial",
             next: "Next →",
             finish: "Done ✓",
             count: n => `${n} sound${n === 1 ? "" : "s"} added`,
             step: (n, total) => `STEP ${n} / ${total}`,
             tour: [
                 ["① Listen to a Sound", "Tap any field-sound card on the right. Read its description and listen to the sound."],
-                ["② Switch Sound Versions", "Swipe the selected card horizontally to switch between the original and processed versions. Listen to the difference."],
+                ["② Switch Sound Versions", "Press and hold the selected sound card while swiping horizontally to switch between the original and processed versions. Listen to the difference."],
                 ["③ Add a Field Sound", "Choose a version, then press and hold its card and drag it into the Sound Collage area below."],
                 ["④ Add a Sio-Po-Kua Recording", "Tap a Sio-Po-Kua recording to preview it, then press and hold it and drag it into the collage. Recordings 1–2 are field recordings; 3–6 are Sio-Po-Kua-inspired original creations. Only one can be added."],
                 ["⑤ Adjust Your Collage", "Add another different sound, or tap the × on a collage card to remove it. Try adjusting your combination."],
@@ -1376,7 +1439,7 @@
                 ? "這是坪林田野調查中採集到的相褒歌演唱紀錄。"
                 : "這是創作者受到相褒歌的旋律、演唱形式與文化意涵啟發後，所發展出的個人音樂創作，欲延伸相褒歌帶來的感受與想像。",
             descriptionEn: number <= 2
-                ? "A recording of Sio-Po-Kua singing collected during field research in Pinglin."
+                ? "A Sio-Po-Kua recording collected during field research in Pinglin."
                 : "An original musical work developed by the creator, inspired by the melodies, vocal style, and cultural significance of Sio-Po-Kua, extending the feelings and imagination it evokes.",
             audio: `audio/sio_po_kua_${number}.mp3`
         };
@@ -1428,6 +1491,10 @@
         document.getElementById("confirmBtn").textContent = collagePlaying ? tr("stop") : tr("confirm");
         document.getElementById("tourPrev").textContent = tr("previous");
         document.getElementById("tourSkip").textContent = tr("skip");
+        document.getElementById("skipConfirmTitle").textContent = tr("skipConfirmTitle");
+        document.getElementById("skipConfirmDescription").textContent = tr("skipConfirmDescription");
+        document.getElementById("skipConfirmCancel").textContent = tr("skipConfirmCancel");
+        document.getElementById("skipConfirmYes").textContent = tr("skipConfirmYes");
 
         document.getElementById("langZh").classList.toggle("active", lang === "zh");
         document.getElementById("langEn").classList.toggle("active", lang === "en");
@@ -1593,8 +1660,8 @@
     const tourTargets = [
         { target: "fieldMaterialsGrid", placement: "top" },
         { target: "fieldMaterialsGrid", placement: "top" },
-        { target: "fieldMaterialsGrid", placement: "top" },
-        { target: "sioSection", placement: "top" },
+        { target: "collagePanel", placement: "top" },
+        { target: "collagePanel", placement: "top" },
         { target: "collagePanel", placement: "top" },
         { target: "confirmBtn", placement: "top" }
     ];
@@ -1609,13 +1676,26 @@
     }
 
     let currentTourStep = 0;
+    let tourRequiresTasks = false;
     const completedTourSteps = new Set();
+
+    function updateTourNextButton() {
+        const isLocked = tourRequiresTasks && !completedTourSteps.has(currentTourStep);
+        tourNext.disabled = isLocked;
+        tourNext.classList.toggle("task-complete", !isLocked);
+
+        const label = tr("next");
+        const icon = isLocked ? "🔒" : "🔓";
+        tourNext.textContent = `${icon} ${label}`;
+        tourNext.setAttribute("aria-label", isLocked
+            ? `${label}，尚未完成目前操作`
+            : `${label}，可以繼續`);
+    }
 
     function completeTourTask(stepIndex) {
         if (!tourOverlay.classList.contains("active") || currentTourStep !== stepIndex) return;
         completedTourSteps.add(stepIndex);
-        tourNext.disabled = false;
-        tourNext.classList.add("task-complete");
+        updateTourNextButton();
     }
 
     const shadeTop = document.getElementById("shadeTop");
@@ -1629,14 +1709,16 @@
 
     const tourPrev = document.getElementById("tourPrev");
     const tourNext = document.getElementById("tourNext");
+    const tourActionArrow = document.getElementById("tourActionArrow");
+    const tourExtraHighlight = document.getElementById("tourExtraHighlight");
 
-
-    function openTour(showSkip = true) {
+    function openTour(requireTasks = false) {
         currentTourStep = 0;
+        tourRequiresTasks = requireTasks;
         completedTourSteps.clear();
 
-        // 教學過程中隨時可以略過，不強迫觀眾完成全部步驟。
-        document.getElementById("tourSkip").hidden = !showSkip;
+        // 初次進入頁面才要求完成操作；右上角 ? 再次開啟時可自由切換步驟。
+        document.getElementById("tourSkip").hidden = false;
 
         tourOverlay.classList.add("active");
 
@@ -1645,6 +1727,8 @@
 
     function closeTour() {
         tourOverlay.classList.remove("active");
+        tourExtraHighlight.style.display = "none";
+        tourActionArrow.style.display = "none";
     }
 
     function showTourStep() {
@@ -1686,6 +1770,52 @@
         shadeBottom.style.width = width + "px";
         shadeBottom.style.height = (height - bottom) + "px";
 
+        // 第 3～5 步需要同時看見素材區與拼貼區，因此不使用大面積暗幕。
+        // 步驟 1～5 以實際操作為主，保留相關內容可見；步驟 1、2 特別不可讓左側介紹面板變暗。
+        const keepPageBright = currentTourStep <= 4;
+        [shadeTop, shadeLeft, shadeRight, shadeBottom].forEach(shade => {
+            shade.style.display = keepPageBright ? "none" : "block";
+        });
+
+        // 第 3 步額外框住田野聲音素材；第 4 步額外框住相褒歌區。
+        let extraTargetId = null;
+        if (currentTourStep === 2) extraTargetId = "fieldMaterialsGrid";
+        if (currentTourStep === 3) extraTargetId = "sioSection";
+
+        if (extraTargetId) {
+            const extraTarget = document.getElementById(extraTargetId);
+            if (extraTarget) {
+                const extraRect = extraTarget.getBoundingClientRect();
+                tourExtraHighlight.style.display = "block";
+                tourExtraHighlight.style.left = Math.max(0, extraRect.left - 5) + "px";
+                tourExtraHighlight.style.top = Math.max(0, extraRect.top - 5) + "px";
+                tourExtraHighlight.style.width = Math.min(width, extraRect.right + 5) - Math.max(0, extraRect.left - 5) + "px";
+                tourExtraHighlight.style.height = Math.min(height, extraRect.bottom + 5) - Math.max(0, extraRect.top - 5) + "px";
+            }
+        } else {
+            tourExtraHighlight.style.display = "none";
+        }
+
+        // 明確指出下方拼貼區，提示拖曳位置或新增／移除位置。
+        if (needsCollageFocus) {
+            const collageTarget = document.getElementById("collagePanel");
+            if (collageTarget) {
+                const collageRect = collageTarget.getBoundingClientRect();
+                const arrowText = currentLang === "en"
+                    ? (currentTourStep === 4 ? "↓ Add or remove sounds here" : "↓ Drag sounds here")
+                    : (currentTourStep === 4 ? "↓ 在這裡新增或移除聲音" : "↓ 將聲音拖曳到這裡");
+                tourActionArrow.textContent = arrowText;
+                tourActionArrow.style.display = "block";
+                tourActionArrow.style.left = Math.max(
+                    100,
+                    Math.min(collageRect.left + collageRect.width / 2, width - 100)
+                ) + "px";
+                tourActionArrow.style.top = Math.max(8, collageRect.top + 8) + "px";
+            }
+        } else {
+            tourActionArrow.style.display = "none";
+        }
+
         tourStepCount.textContent =
             tr("step")(currentTourStep + 1, tourSteps.length);
 
@@ -1693,13 +1823,11 @@
         tourDescription.textContent = step.description;
 
         tourPrev.disabled = currentTourStep === 0;
-        tourNext.disabled = !completedTourSteps.has(currentTourStep);
-        tourNext.classList.toggle("task-complete", completedTourSteps.has(currentTourStep));
 
-        if (currentTourStep === tourSteps.length - 1) {
-            tourNext.textContent = tr("finish");
-        } else {
-            tourNext.textContent = tr("next");
+        // 最後一步直接按頁面下方的「確認拼貼」開始播放，不顯示無作用的完成按鈕。
+        tourNext.hidden = currentTourStep === tourSteps.length - 1;
+        if (currentTourStep !== tourSteps.length - 1) {
+            updateTourNextButton();
         }
 
         /* 提示框位置 */
@@ -1760,8 +1888,8 @@
     });
 
     tourNext.addEventListener("click", () => {
-        // 未完成目前操作前，不允許直接進入下一步。
-        if (!completedTourSteps.has(currentTourStep)) return;
+        // 僅初次進入頁面時要求完成操作；從 ? 開啟的複習導覽可自由切換。
+        if (tourRequiresTasks && !completedTourSteps.has(currentTourStep)) return;
 
         if (currentTourStep < getTourSteps().length - 1) {
             currentTourStep++;
@@ -1772,10 +1900,37 @@
     });
 
     document.getElementById("helpBtn").addEventListener("click", () => {
-        openTour(true);
+        openTour(false);
     });
 
-    document.getElementById("tourSkip").addEventListener("click", closeTour);
+    const skipConfirmModal = document.getElementById("skipConfirmModal");
+    const skipConfirmCancel = document.getElementById("skipConfirmCancel");
+    const skipConfirmYes = document.getElementById("skipConfirmYes");
+
+    document.getElementById("tourSkip").addEventListener("click", () => {
+        skipConfirmModal.classList.add("active");
+    });
+
+    skipConfirmCancel.addEventListener("click", () => {
+        skipConfirmModal.classList.remove("active");
+    });
+
+    skipConfirmYes.addEventListener("click", () => {
+        skipConfirmModal.classList.remove("active");
+        closeTour();
+    });
+
+    skipConfirmModal.addEventListener("click", event => {
+        if (event.target === skipConfirmModal) {
+            skipConfirmModal.classList.remove("active");
+        }
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && skipConfirmModal.classList.contains("active")) {
+            skipConfirmModal.classList.remove("active");
+        }
+    });
 
     window.addEventListener("resize", () => {
         if (tourOverlay.classList.contains("active")) {
