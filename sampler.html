@@ -788,6 +788,16 @@
             pointer-events: none;
         }
 
+        .tour-action-arrow.swipe-hint {
+            padding: 5px 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: #385C45;
+        }
+        .tour-action-arrow.swipe-hint::after { display: none; }
+        .tour-action-arrow.swipe-hint svg { flex-shrink: 0; }
+
         .tour-action-arrow::after {
             content: "";
             position: absolute;
@@ -1853,7 +1863,21 @@
         }
 
         // 明確指出下方拼貼區，提示拖曳位置或新增／移除位置。
-        if (needsCollageFocus) {
+        tourActionArrow.classList.remove("swipe-hint");
+        if (currentTourStep === 1) {
+            const cards = Array.from(target.querySelectorAll(".material-card"));
+            const card = cards.find(c => currentMaterial && c.dataset.id === currentMaterial.id) || cards[0] || target;
+            const r = card.getBoundingClientRect();
+            tourActionArrow.classList.add("swipe-hint");
+            tourActionArrow.innerHTML = '<svg width="34" height="18" viewBox="0 0 34 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h28M9 3 3 9l6 6M25 3l6 6-6 6"/></svg>';
+            const label = document.createElement("span");
+            label.textContent = currentLang === "en" ? "Hold & swipe" : "按住左右滑動";
+            tourActionArrow.appendChild(label);
+            tourActionArrow.style.display = "flex";
+            const half = tourActionArrow.offsetWidth / 2 + 5;
+            tourActionArrow.style.left = Math.max(half, Math.min(r.left + r.width / 2, width - half)) + "px";
+            tourActionArrow.style.top = Math.max(0, Math.min(r.top + (r.height - tourActionArrow.offsetHeight) / 2, height - tourActionArrow.offsetHeight)) + "px";
+        } else if (needsCollageFocus) {
             const collageTarget = document.getElementById("collagePanel");
             if (collageTarget) {
                 const collageRect = collageTarget.getBoundingClientRect();
