@@ -1773,6 +1773,8 @@
         // 第 3～5 步需要同時看見素材區與拼貼區，因此不使用大面積暗幕。
         // 步驟 1～5 以實際操作為主，保留相關內容可見；步驟 1、2 特別不可讓左側介紹面板變暗。
         const keepPageBright = currentTourStep <= 4;
+        const needsCollageFocus = [2, 3, 4].includes(currentTourStep);
+
         [shadeTop, shadeLeft, shadeRight, shadeBottom].forEach(shade => {
             shade.style.display = keepPageBright ? "none" : "block";
         });
@@ -1814,6 +1816,13 @@
             }
         } else {
             tourActionArrow.style.display = "none";
+        }
+
+        // 每次切換步驟都明確設定遮罩狀態，避免沿用上一個步驟的顯示狀態。
+        if (keepPageBright) {
+            [shadeTop, shadeLeft, shadeRight, shadeBottom].forEach(shade => {
+                shade.style.display = "none";
+            });
         }
 
         tourStepCount.textContent =
