@@ -1159,6 +1159,26 @@
                 gap: 5px;
             }
         }
+
+        #tourNext { display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
+        #tourNext[hidden] { display: none; }
+        #tourNext svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        #tourNext .lock-closed, #tourNext:disabled .lock-open { display: none; }
+        #tourNext:disabled .lock-closed { display: block; }
+        #tourNext:disabled { opacity: .5; cursor: not-allowed; }
+        @media (max-width: 700px) and (orientation: portrait) {
+            .app.tour-dock-bottom { padding-bottom: calc(var(--tour-reserve, 140px) + 10px); }
+            .app.tour-dock-top { padding-top: calc(var(--tour-reserve, 140px) + 10px); }
+            .tour-bubble.mobile-dock { position: fixed; width: auto; left: 10px !important; right: 10px; padding: 8px 11px; max-height: 30dvh; overflow-y: auto; touch-action: pan-y; }
+            .tour-bubble.mobile-dock::before { display: none; }
+            .tour-bubble.mobile-dock.bottom { top: auto !important; bottom: 8px; }
+            .tour-bubble.mobile-dock.top { top: 8px !important; bottom: auto; }
+            .mobile-dock .tour-step-count { margin-bottom: 2px; }
+            .mobile-dock h3 { font-size: .85rem; margin-bottom: 3px; }
+            .mobile-dock p { font-size: .72rem; line-height: 1.35; }
+            .mobile-dock .tour-controls { margin-top: 6px; gap: 4px; }
+            .mobile-dock .tour-controls button { padding: 6px 8px; font-size: .72rem; white-space: nowrap; }
+        }
     </style>
 </head>
 
@@ -1297,7 +1317,7 @@
         <div class="tour-controls">
             <button class="tour-prev" id="tourPrev">上一步</button>
             <button class="tour-skip" id="tourSkip" hidden>略過</button>
-            <button class="tour-next" id="tourNext">下一步 →</button>
+            <button class="tour-next" id="tourNext"><svg class="lock-closed" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><svg class="lock-open" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0"/></svg><span id="tourNextLabel">下一步 →</span></button>
         </div>
 
     </div>
@@ -1690,11 +1710,10 @@
         tourNext.classList.toggle("task-complete", !isLocked);
 
         const label = tr("next");
-        const icon = isLocked ? "🔒" : "🔓";
-        tourNext.textContent = `${icon} ${label}`;
+        document.getElementById("tourNextLabel").textContent = label;
         tourNext.setAttribute("aria-label", isLocked
-            ? `${label}，尚未完成目前操作`
-            : `${label}，可以繼續`);
+            ? (currentLang === "en" ? `${label}, task incomplete` : `${label}，尚未完成目前操作`)
+            : (currentLang === "en" ? `${label}, ready` : `${label}，可以繼續`));
     }
 
     function completeTourTask(stepIndex) {
@@ -1732,6 +1751,7 @@
 
     function closeTour() {
         tourOverlay.classList.remove("active");
+        document.querySelector(".app").classList.remove("tour-dock-top", "tour-dock-bottom");
         tourExtraHighlight.style.display = "none";
         tourActionArrow.style.display = "none";
     }
@@ -1742,6 +1762,34 @@
         const target = document.getElementById(step.target);
 
         if (!target) return;
+
+        tourStepCount.textContent =
+            tr("step")(currentTourStep + 1, tourSteps.length);
+
+        tourTitle.textContent = step.title;
+        tourDescription.textContent = step.description;
+
+        tourPrev.disabled = currentTourStep === 0;
+
+        // 最後一步直接按頁面下方的「確認拼貼」開始播放，不顯示無作用的完成按鈕。
+        tourNext.hidden = currentTourStep === tourSteps.length - 1;
+        if (currentTourStep !== tourSteps.length - 1) {
+            updateTourNextButton();
+        }
+
+        /* 提示框位置 */
+
+        tourBubble.className = "tour-bubble";
+        const mobileDock = window.matchMedia("(max-width: 700px) and (orientation: portrait)").matches;
+        const app = document.querySelector(".app");
+        app.classList.remove("tour-dock-top", "tour-dock-bottom");
+        if (mobileDock) {
+            const side = currentTourStep <= 1 ? "bottom" : "top";
+            tourBubble.classList.add("mobile-dock", side);
+            app.style.setProperty("--tour-reserve", (tourBubble.offsetHeight + 8) + "px");
+            app.classList.add("tour-dock-" + side);
+        }
+
 
         const rect = target.getBoundingClientRect();
 
@@ -1830,23 +1878,7 @@
             });
         }
 
-        tourStepCount.textContent =
-            tr("step")(currentTourStep + 1, tourSteps.length);
-
-        tourTitle.textContent = step.title;
-        tourDescription.textContent = step.description;
-
-        tourPrev.disabled = currentTourStep === 0;
-
-        // 最後一步直接按頁面下方的「確認拼貼」開始播放，不顯示無作用的完成按鈕。
-        tourNext.hidden = currentTourStep === tourSteps.length - 1;
-        if (currentTourStep !== tourSteps.length - 1) {
-            updateTourNextButton();
-        }
-
-        /* 提示框位置 */
-
-        tourBubble.className = "tour-bubble";
+        if (mobileDock) return;
 
         const bubbleWidth = Math.min(270, width - 36);
         const bubbleHeight = tourBubble.offsetHeight || 145;
