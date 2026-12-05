@@ -750,7 +750,8 @@
         .tour-shade {
             position: absolute;
             background: rgba(0, 0, 0, 0.62);
-            pointer-events: auto;
+            /* 讓拖曳操作可以從高亮區穿過遮罩到達拼貼區 */
+            pointer-events: none;
         }
 
         .tour-bubble {
@@ -1290,12 +1291,12 @@
             count: n => `已放入 ${n} 個素材`,
             step: (n, total) => `步驟 ${n} / ${total}`,
             tour: [
-                ["① 選擇聲音素材", "點擊素材，可以查看圖片與介紹，並播放或暫停聲音。"],
-                ["② 聆聽與認識素材", "這裡會顯示所選素材的圖片、介紹，以及播放控制。"],
-                ["③ 切換聲音版本", "在素材格子上左右滑動，即可切換原始聲音與加工版本。"],
-                ["④ 加入田野聲音", "長按五種田野聲音素材並拖曳至下方拼貼區。每種素材的原始版與加工版可以同時加入。"],
-                ["⑤ 選擇相褒歌", "相褒歌共有六段錄音，可以切換聆聽，但拼貼中最多只能加入其中一段。若要更換，請先移除已加入的相褒歌，再選擇另一段。"],
-                ["⑥ 完成你的聲音風景", "加入素材後，按下「確認拼貼」播放組合聲音。五種田野聲音依原始版、加工版排序；相褒歌使用所選段落的原音檔。也可以在拼貼區內捲動查看。"]
+                ["① 聆聽一個聲音", "請點選右側任意一張田野聲音素材卡，看看左側介紹，並聽聽它的聲音。"],
+                ["② 切換聲音版本", "請在剛才選擇的素材卡上左右滑動，切換原始聲音與加工版，聽聽兩者有什麼不同。"],
+                ["③ 加入田野聲音", "選好喜歡的版本後，請長按素材卡並拖曳到下方「聲音拼貼」區。"],
+                ["④ 加入一段相褒歌", "請點選並聆聽一段相褒歌，再長按該段並拖曳到拼貼區。相褒歌 1～2 是田野採集紀錄，3～6 是相褒歌延伸創作；拼貼中最多加入一段。"],
+                ["⑤ 調整你的拼貼", "再加入一個不同的聲音，或按下拼貼卡片上的「×」移除聲音，試著調整你的組合。"],
+                ["⑥ 播放你的作品", "完成後，請按下下方「確認拼貼」，聆聽你組合出的聲音作品。"]
             ],
             playError: "目前無法播放這個音檔，請確認音檔路徑是否正確。",
             collageError: "拼貼音檔尚未準備完成，請確認音檔路徑。"
@@ -1334,12 +1335,12 @@
             count: n => `${n} sound${n === 1 ? "" : "s"} added`,
             step: (n, total) => `STEP ${n} / ${total}`,
             tour: [
-                ["① Choose a Sound", "Tap a sound to view its image and description, then play or pause it."],
-                ["② Listen and Explore", "The selected sound's image, description, and playback controls appear here."],
-                ["③ Switch Sound Versions", "Swipe a sound card horizontally to switch between its original and processed versions."],
-                ["④ Add Field Sounds", "Press and hold any of the five field recordings, then drag it into the collage area. You can add both the original and processed versions of each field sound."],
-                ["⑤ Choose a Sio-Po-Kua Recording", "There are six recordings to preview, but you can add only one to the collage. To switch recordings, remove the one already added before choosing another."],
-                ["⑥ Create Your Soundscape", "Press “Play Collage” to hear your sounds together. The five field sounds are arranged by original and processed versions; the selected Sio-Po-Kua recording plays from its own audio file. Scroll within the collage area to view all items."]
+                ["① Listen to a Sound", "Tap any field-sound card on the right. Read its description and listen to the sound."],
+                ["② Switch Sound Versions", "Swipe the selected card horizontally to switch between the original and processed versions. Listen to the difference."],
+                ["③ Add a Field Sound", "Choose a version, then press and hold its card and drag it into the Sound Collage area below."],
+                ["④ Add a Sio-Po-Kua Recording", "Tap a Sio-Po-Kua recording to preview it, then press and hold it and drag it into the collage. Recordings 1–2 are field recordings; 3–6 are Sio-Po-Kua-inspired original creations. Only one can be added."],
+                ["⑤ Adjust Your Collage", "Add another different sound, or tap the × on a collage card to remove it. Try adjusting your combination."],
+                ["⑥ Play Your Creation", "When you are ready, press “Play Collage” below and listen to the soundscape you created."]
             ],
             playError: "This audio file could not be played. Please check that the file path is correct.",
             collageError: "The collage audio is not ready. Please check the audio file paths."
@@ -1365,10 +1366,18 @@
         return {
             id: `sio_po_kua_${number}`,
             type: "sio",
-            title: `相褒歌 ${number}`,
-            titleEn: `Sio-Po-Kua ${number}`,
-            description: `相褒歌第 ${number} 段田野錄音。`,
-            descriptionEn: `Sio-Po-Kua field recording ${number}.`,
+            title: number <= 2
+                ? `相褒歌 ${number}`
+                : `相褒歌延伸創作 ${number - 2}`,
+            titleEn: number <= 2
+                ? `Sio-Po-Kua ${number}`
+                : `Sio-Po-Kua Inspired Creation ${number - 2}`,
+            description: number <= 2
+                ? "這是坪林田野調查中採集到的相褒歌演唱紀錄。"
+                : "這是創作者受到相褒歌的旋律、演唱形式與文化意涵啟發後，所發展出的個人音樂創作，欲延伸相褒歌帶來的感受與想像。",
+            descriptionEn: number <= 2
+                ? "A recording of Sio-Po-Kua singing collected during field research in Pinglin."
+                : "An original musical work developed by the creator, inspired by the melodies, vocal style, and cultural significance of Sio-Po-Kua, extending the feelings and imagination it evokes.",
             audio: `audio/sio_po_kua_${number}.mp3`
         };
     });
@@ -1583,11 +1592,11 @@
 
     const tourTargets = [
         { target: "fieldMaterialsGrid", placement: "top" },
-        { target: "mainPanel", placement: "bottom" },
         { target: "fieldMaterialsGrid", placement: "top" },
-        { target: "collagePanel", placement: "top" },
+        { target: "fieldMaterialsGrid", placement: "top" },
         { target: "sioSection", placement: "top" },
-        { target: "collagePanel", placement: "top" }
+        { target: "collagePanel", placement: "top" },
+        { target: "confirmBtn", placement: "top" }
     ];
 
     function getTourSteps() {
@@ -1600,6 +1609,14 @@
     }
 
     let currentTourStep = 0;
+    const completedTourSteps = new Set();
+
+    function completeTourTask(stepIndex) {
+        if (!tourOverlay.classList.contains("active") || currentTourStep !== stepIndex) return;
+        completedTourSteps.add(stepIndex);
+        tourNext.disabled = false;
+        tourNext.classList.add("task-complete");
+    }
 
     const shadeTop = document.getElementById("shadeTop");
     const shadeLeft = document.getElementById("shadeLeft");
@@ -1614,9 +1631,11 @@
     const tourNext = document.getElementById("tourNext");
 
 
-    function openTour(showSkip = false) {
+    function openTour(showSkip = true) {
         currentTourStep = 0;
+        completedTourSteps.clear();
 
+        // 教學過程中隨時可以略過，不強迫觀眾完成全部步驟。
         document.getElementById("tourSkip").hidden = !showSkip;
 
         tourOverlay.classList.add("active");
@@ -1674,6 +1693,8 @@
         tourDescription.textContent = step.description;
 
         tourPrev.disabled = currentTourStep === 0;
+        tourNext.disabled = !completedTourSteps.has(currentTourStep);
+        tourNext.classList.toggle("task-complete", completedTourSteps.has(currentTourStep));
 
         if (currentTourStep === tourSteps.length - 1) {
             tourNext.textContent = tr("finish");
@@ -1739,6 +1760,9 @@
     });
 
     tourNext.addEventListener("click", () => {
+        // 未完成目前操作前，不允許直接進入下一步。
+        if (!completedTourSteps.has(currentTourStep)) return;
+
         if (currentTourStep < getTourSteps().length - 1) {
             currentTourStep++;
             showTourStep();
@@ -2267,6 +2291,7 @@
 
                 const version = card.dataset.version;
 
+                completeTourTask(0);
                 updateMainDisplay(item, version);
                 togglePreview(item, version);
             }
@@ -2295,6 +2320,7 @@
     ================================================= */
 
     function flipCard(card) {
+        completeTourTask(1);
         const isFlipped = card.classList.toggle("flipped");
 
         const version = isFlipped ? "processed" : "original";
@@ -2379,6 +2405,13 @@
                 : (version === "original" ? item.collageOriginal : item.collageProcessed)
         });
 
+        if (item.type === "sio") {
+            completeTourTask(3);
+        } else {
+            completeTourTask(2);
+            completeTourTask(4);
+        }
+
         /* 自動排序 */
         sortCollageItems();
 
@@ -2455,9 +2488,14 @@
     ================================================= */
 
     function removeFromCollage(id, version) {
+        const previousCount = collageItems.length;
         collageItems = collageItems.filter(
             item => !(item.id === id && item.version === version)
         );
+
+        if (collageItems.length < previousCount) {
+            completeTourTask(4);
+        }
 
         const card = document.querySelector(
             `.material-card[data-id="${id}"], .sio-card[data-id="${id}"]`
@@ -2801,6 +2839,14 @@
             stopCollage();
         } else {
             await startCollage();
+
+            // 最後一步必須真的成功開始播放，才算完成操作教學。
+            if (tourOverlay.classList.contains("active") &&
+                currentTourStep === 5 &&
+                collagePlaying) {
+                completeTourTask(5);
+                closeTour();
+            }
         }
     });
 
@@ -2828,8 +2874,8 @@
     renderCollage();
     updatePreviewButton();
 
-    /* 每次進入頁面時自動開始操作導覽 */
-    openTour();
+    /* 每次進入頁面時自動開始操作導覽，觀眾可隨時略過 */
+    openTour(true);
 
 </script>
 
