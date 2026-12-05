@@ -1553,6 +1553,8 @@
     let collageItems = [];
     let tonePlayers = [];
     let collagePlaying = false;
+    // 避免素材在音檔載入期間被移除後，播放流程又重新啟動。
+    let collagePlaybackToken = 0;
 
     const materialsPanel = document.getElementById("materialsPanel");
     const dropArea = document.getElementById("dropArea");
@@ -2468,6 +2470,12 @@
 
         renderCollage();
         updateSioCardStates();
+
+        // 最後一個素材被移除時，自動停止拼貼並恢復「確認拼貼」按鈕。
+        // 不論已開始播放或仍在載入音檔，都要使這次播放流程失效。
+        if (collageItems.length === 0) {
+            stopCollage();
+        }
     }
 
     /* =================================================
@@ -2556,7 +2564,7 @@
     });
 
     clearBtn.addEventListener("click", () => {
-        if (collagePlaying) stopCollage();
+        stopCollage();
 
         collageItems = [];
 
@@ -2666,8 +2674,15 @@
     async function startCollage() {
         if (collageItems.length === 0 || collagePlaying) return;
 
+        const playbackToken = ++collagePlaybackToken;
+
         try {
             await Tone.start();
+
+            // 等待 Tone.start() 期間若已清空拼貼，就不再建立播放器。
+            if (playbackToken !== collagePlaybackToken || collageItems.length === 0) {
+                return;
+            }
 
             Tone.Transport.stop();
             Tone.Transport.cancel();
@@ -2702,6 +2717,11 @@
 
             // 等待所有選取的音檔載入，才能準確取得相褒歌長度並安排事件。
             await Tone.loaded();
+
+            // 載入期間若最後一個素材已被移除，避免按鈕又切回「停止拼貼」。
+            if (playbackToken !== collagePlaybackToken || collageItems.length === 0) {
+                return;
+            }
 
             const hasVoice = Boolean(voicePlayer);
             const voiceDuration = hasVoice ? voicePlayer.buffer.duration : null;
@@ -2763,6 +2783,8 @@
     }
 
     function stopCollage() {
+        collagePlaybackToken++;
+
         Tone.Transport.stop();
         Tone.Transport.cancel();
         Tone.Transport.position = 0;
