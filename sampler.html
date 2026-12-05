@@ -1784,7 +1784,8 @@
         const app = document.querySelector(".app");
         app.classList.remove("tour-dock-top", "tour-dock-bottom");
         if (mobileDock) {
-            const side = currentTourStep <= 1 ? "bottom" : "top";
+            // 手機直式：所有教學步驟統一固定於上方。
+            const side = "top";
             tourBubble.classList.add("mobile-dock", side);
             app.style.setProperty("--tour-reserve", (tourBubble.offsetHeight + 8) + "px");
             app.classList.add("tour-dock-" + side);
