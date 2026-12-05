@@ -754,6 +754,18 @@
             pointer-events: none;
         }
 
+        .tour-extra-highlight {
+            position: fixed;
+            z-index: 10001;
+            display: none;
+            border: 3px solid var(--forest);
+            border-radius: 14px;
+            box-shadow: 0 0 0 4px rgba(245, 244, 236, 0.95),
+                        0 0 18px rgba(56, 92, 69, 0.38);
+            pointer-events: none;
+            box-sizing: border-box;
+        }
+
         .tour-action-arrow {
             position: absolute;
             z-index: 10001;
@@ -1252,6 +1264,7 @@
     <div class="tour-shade" id="shadeRight"></div>
     <div class="tour-shade" id="shadeBottom"></div>
     <div class="tour-action-arrow" id="tourActionArrow" aria-hidden="true"></div>
+    <div class="tour-extra-highlight" id="tourExtraHighlight" aria-hidden="true"></div>
 
     <div class="tour-bubble" id="tourBubble">
 
@@ -1641,11 +1654,23 @@
     let tourRequiresTasks = false;
     const completedTourSteps = new Set();
 
+    function updateTourNextButton() {
+        const isLocked = tourRequiresTasks && !completedTourSteps.has(currentTourStep);
+        tourNext.disabled = isLocked;
+        tourNext.classList.toggle("task-complete", !isLocked);
+
+        const label = tr("next");
+        const icon = isLocked ? "🔒" : "🔓";
+        tourNext.textContent = `${icon} ${label}`;
+        tourNext.setAttribute("aria-label", isLocked
+            ? `${label}，尚未完成目前操作`
+            : `${label}，可以繼續`);
+    }
+
     function completeTourTask(stepIndex) {
         if (!tourOverlay.classList.contains("active") || currentTourStep !== stepIndex) return;
         completedTourSteps.add(stepIndex);
-        tourNext.disabled = false;
-        tourNext.classList.add("task-complete");
+        updateTourNextButton();
     }
 
     const shadeTop = document.getElementById("shadeTop");
@@ -1660,6 +1685,7 @@
     const tourPrev = document.getElementById("tourPrev");
     const tourNext = document.getElementById("tourNext");
     const tourActionArrow = document.getElementById("tourActionArrow");
+    const tourExtraHighlight = document.getElementById("tourExtraHighlight");
 
     function openTour(requireTasks = false) {
         currentTourStep = 0;
@@ -1676,6 +1702,8 @@
 
     function closeTour() {
         tourOverlay.classList.remove("active");
+        tourExtraHighlight.style.display = "none";
+        tourActionArrow.style.display = "none";
     }
 
     function showTourStep() {
@@ -1723,6 +1751,25 @@
             shade.style.display = needsCollageFocus ? "none" : "block";
         });
 
+        // 第 3 步額外框住田野聲音素材；第 4 步額外框住相褒歌區。
+        let extraTargetId = null;
+        if (currentTourStep === 2) extraTargetId = "fieldMaterialsGrid";
+        if (currentTourStep === 3) extraTargetId = "sioSection";
+
+        if (extraTargetId) {
+            const extraTarget = document.getElementById(extraTargetId);
+            if (extraTarget) {
+                const extraRect = extraTarget.getBoundingClientRect();
+                tourExtraHighlight.style.display = "block";
+                tourExtraHighlight.style.left = Math.max(0, extraRect.left - 5) + "px";
+                tourExtraHighlight.style.top = Math.max(0, extraRect.top - 5) + "px";
+                tourExtraHighlight.style.width = Math.min(width, extraRect.right + 5) - Math.max(0, extraRect.left - 5) + "px";
+                tourExtraHighlight.style.height = Math.min(height, extraRect.bottom + 5) - Math.max(0, extraRect.top - 5) + "px";
+            }
+        } else {
+            tourExtraHighlight.style.display = "none";
+        }
+
         // 明確指出下方拼貼區，提示拖曳位置或新增／移除位置。
         if (needsCollageFocus) {
             const collageTarget = document.getElementById("collagePanel");
@@ -1750,13 +1797,11 @@
         tourDescription.textContent = step.description;
 
         tourPrev.disabled = currentTourStep === 0;
-        tourNext.disabled = tourRequiresTasks && !completedTourSteps.has(currentTourStep);
-        tourNext.classList.toggle("task-complete", completedTourSteps.has(currentTourStep));
 
         // 最後一步直接按頁面下方的「確認拼貼」開始播放，不顯示無作用的完成按鈕。
         tourNext.hidden = currentTourStep === tourSteps.length - 1;
         if (currentTourStep !== tourSteps.length - 1) {
-            tourNext.textContent = tr("next");
+            updateTourNextButton();
         }
 
         /* 提示框位置 */
