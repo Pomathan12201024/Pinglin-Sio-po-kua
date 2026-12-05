@@ -669,6 +669,11 @@
             display: flex;
         }
 
+        /* 略過教學確認視窗必須覆蓋逐步教學圖層 */
+        #skipConfirmModal {
+            z-index: 10010;
+        }
+
         .random-dialog {
             width: min(330px, 100%);
             padding: 20px;
