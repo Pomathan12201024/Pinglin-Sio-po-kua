@@ -1542,7 +1542,7 @@
         document.getElementById("randomModalDescription").textContent = tr("randomDescription");
         document.getElementById("randomCancel").textContent = tr("randomCancel");
         document.getElementById("randomConfirm").textContent = tr("randomConfirm");
-        document.getElementById("confirmBtn").textContent = collagePlaying ? tr("stop") : tr("confirm");
+        document.getElementById("confirmBtn").textContent = (collagePlaying || collageLoading) ? tr("stop") : tr("confirm");
         document.getElementById("tourPrev").textContent = tr("previous");
         document.getElementById("tourSkip").textContent = tr("skip");
         document.getElementById("skipConfirmTitle").textContent = tr("skipConfirmTitle");
@@ -1683,6 +1683,8 @@
     let collageItems = [];
     let tonePlayers = [];
     let collagePlaying = false;
+    let collageLoading = false;
+    let previewPlaybackToken = 0;
     // 避免素材在音檔載入期間被移除後，播放流程又重新啟動。
     let collagePlaybackToken = 0;
 
@@ -2187,19 +2189,26 @@
         });
     }
 
+    function stopPreview() {
+        previewPlaybackToken++;
+        previewAudio.pause();
+        previewAudio.currentTime = 0;
+        updatePreviewButton();
+    }
+
     async function togglePreview(item, version) {
         const sameAudio =
             previewAudio.dataset.material === item.id &&
             previewAudio.dataset.version === version;
 
         if (sameAudio && !previewAudio.paused) {
-            previewAudio.pause();
-            updatePreviewButton();
+            stopPreview();
             return;
         }
 
-        previewAudio.pause();
-        previewAudio.currentTime = 0;
+        if (collagePlaying || collageLoading) stopCollage();
+        stopPreview();
+        const playbackToken = previewPlaybackToken;
 
         const url = getPreviewUrl(item, version);
 
@@ -2212,7 +2221,7 @@
         } catch (error) {
             /* 快速切換時，瀏覽器可能取消尚未完成的 play() 請求。
                AbortError 不代表音檔路徑錯誤，因此不跳出錯誤視窗。 */
-            if (error.name !== "AbortError") {
+            if (playbackToken === previewPlaybackToken && error.name !== "AbortError") {
                 console.error("素材播放失敗：", error);
                 alert(tr("playError"));
             }
@@ -2497,10 +2506,7 @@
         if (item && currentMaterial && currentMaterial.id === item.id) {
             updateMainDisplay(item, version);
 
-            previewAudio.pause();
-            previewAudio.currentTime = 0;
-
-            updatePreviewButton();
+            stopPreview();
         }
     }
 
@@ -2742,7 +2748,7 @@
             card.classList.toggle("selected", selected);
         });
 
-        if (collagePlaying) stopCollage();
+        if (collagePlaying || collageLoading) stopCollage();
         renderCollage();
         updateSioCardStates();
     }
@@ -2750,7 +2756,7 @@
     randomBtn.addEventListener("click", openRandomModal);
     randomCancel.addEventListener("click", closeRandomModal);
     randomConfirm.addEventListener("click", () => {
-        if (collagePlaying) stopCollage();
+        if (collagePlaying || collageLoading) stopCollage();
         generateRandomCollage();
         closeRandomModal();
     });
@@ -2872,7 +2878,12 @@
     }
 
     async function startCollage() {
-        if (collageItems.length === 0 || collagePlaying) return;
+        if (collageItems.length === 0 || collagePlaying || collageLoading) return;
+
+        stopPreview();
+        collageLoading = true;
+        confirmBtn.textContent = tr("stop");
+        confirmBtn.classList.add("playing");
 
         const playbackToken = ++collagePlaybackToken;
 
@@ -2926,6 +2937,7 @@
             const hasVoice = Boolean(voicePlayer);
             const voiceDuration = hasVoice ? voicePlayer.buffer.duration : null;
 
+            collageLoading = false;
             collagePlaying = true;
             confirmBtn.textContent = tr("stop");
             confirmBtn.classList.add("playing");
@@ -2952,7 +2964,7 @@
 
                 // 相褒歌結束時，停止整個拼貼與所有排程。
                 Tone.Transport.scheduleOnce(() => {
-                    if (collagePlaying) stopCollage();
+                    if (collagePlaying || collageLoading) stopCollage();
                 }, voiceDuration);
             } else {
                 // 沒有選相褒歌時，保留手動停止模式。
@@ -2968,6 +2980,7 @@
             Tone.Transport.start();
 
         } catch (error) {
+            if (playbackToken !== collagePlaybackToken) return;
             console.error("拼貼播放失敗：", error);
             alert(tr("collageError"));
 
@@ -2976,6 +2989,7 @@
             Tone.Transport.position = 0;
             disposeCollagePlayers();
 
+            collageLoading = false;
             collagePlaying = false;
             confirmBtn.textContent = tr("confirm");
             confirmBtn.classList.remove("playing");
@@ -2984,6 +2998,7 @@
 
     function stopCollage() {
         collagePlaybackToken++;
+        collageLoading = false;
 
         Tone.Transport.stop();
         Tone.Transport.cancel();
@@ -2997,7 +3012,7 @@
     }
 
     confirmBtn.addEventListener("click", async () => {
-        if (collagePlaying) {
+        if (collagePlaying || collageLoading) {
             stopCollage();
         } else {
             await startCollage();
