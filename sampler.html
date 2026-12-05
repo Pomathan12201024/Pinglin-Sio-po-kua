@@ -754,46 +754,6 @@
             pointer-events: none;
         }
 
-        .tour-extra-highlight {
-            position: fixed;
-            z-index: 10001;
-            display: none;
-            border: 3px solid var(--forest);
-            border-radius: 14px;
-            box-shadow: 0 0 0 4px rgba(245, 244, 236, 0.95),
-                        0 0 18px rgba(56, 92, 69, 0.38);
-            pointer-events: none;
-            box-sizing: border-box;
-        }
-
-        .tour-action-arrow {
-            position: absolute;
-            z-index: 10001;
-            display: none;
-            transform: translateX(-50%);
-            padding: 7px 13px;
-            border-radius: 18px;
-            background: var(--forest);
-            color: #fff;
-            font-size: 0.78rem;
-            font-weight: bold;
-            line-height: 1.3;
-            white-space: nowrap;
-            box-shadow: 0 3px 12px rgba(0,0,0,0.22);
-            pointer-events: none;
-        }
-
-        .tour-action-arrow::after {
-            content: "";
-            position: absolute;
-            left: 50%;
-            bottom: -7px;
-            width: 12px;
-            height: 12px;
-            background: var(--forest);
-            transform: translateX(-50%) rotate(45deg);
-        }
-
         .tour-bubble {
             position: absolute;
             z-index: 10002;
@@ -1263,8 +1223,6 @@
     <div class="tour-shade" id="shadeLeft"></div>
     <div class="tour-shade" id="shadeRight"></div>
     <div class="tour-shade" id="shadeBottom"></div>
-    <div class="tour-action-arrow" id="tourActionArrow" aria-hidden="true"></div>
-    <div class="tour-extra-highlight" id="tourExtraHighlight" aria-hidden="true"></div>
 
     <div class="tour-bubble" id="tourBubble">
 
@@ -1418,7 +1376,7 @@
                 ? "這是坪林田野調查中採集到的相褒歌演唱紀錄。"
                 : "這是創作者受到相褒歌的旋律、演唱形式與文化意涵啟發後，所發展出的個人音樂創作，欲延伸相褒歌帶來的感受與想像。",
             descriptionEn: number <= 2
-                ? "A Sio-Po-Kua recording collected during field research in Pinglin."
+                ? "A recording of Sio-Po-Kua singing collected during field research in Pinglin."
                 : "An original musical work developed by the creator, inspired by the melodies, vocal style, and cultural significance of Sio-Po-Kua, extending the feelings and imagination it evokes.",
             audio: `audio/sio_po_kua_${number}.mp3`
         };
@@ -1635,8 +1593,8 @@
     const tourTargets = [
         { target: "fieldMaterialsGrid", placement: "top" },
         { target: "fieldMaterialsGrid", placement: "top" },
-        { target: "collagePanel", placement: "top" },
-        { target: "collagePanel", placement: "top" },
+        { target: "fieldMaterialsGrid", placement: "top" },
+        { target: "sioSection", placement: "top" },
         { target: "collagePanel", placement: "top" },
         { target: "confirmBtn", placement: "top" }
     ];
@@ -1651,26 +1609,13 @@
     }
 
     let currentTourStep = 0;
-    let tourRequiresTasks = false;
     const completedTourSteps = new Set();
-
-    function updateTourNextButton() {
-        const isLocked = tourRequiresTasks && !completedTourSteps.has(currentTourStep);
-        tourNext.disabled = isLocked;
-        tourNext.classList.toggle("task-complete", !isLocked);
-
-        const label = tr("next");
-        const icon = isLocked ? "🔒" : "🔓";
-        tourNext.textContent = `${icon} ${label}`;
-        tourNext.setAttribute("aria-label", isLocked
-            ? `${label}，尚未完成目前操作`
-            : `${label}，可以繼續`);
-    }
 
     function completeTourTask(stepIndex) {
         if (!tourOverlay.classList.contains("active") || currentTourStep !== stepIndex) return;
         completedTourSteps.add(stepIndex);
-        updateTourNextButton();
+        tourNext.disabled = false;
+        tourNext.classList.add("task-complete");
     }
 
     const shadeTop = document.getElementById("shadeTop");
@@ -1684,16 +1629,14 @@
 
     const tourPrev = document.getElementById("tourPrev");
     const tourNext = document.getElementById("tourNext");
-    const tourActionArrow = document.getElementById("tourActionArrow");
-    const tourExtraHighlight = document.getElementById("tourExtraHighlight");
 
-    function openTour(requireTasks = false) {
+
+    function openTour(showSkip = true) {
         currentTourStep = 0;
-        tourRequiresTasks = requireTasks;
         completedTourSteps.clear();
 
-        // 初次進入頁面才要求完成操作；右上角 ? 再次開啟時可自由切換步驟。
-        document.getElementById("tourSkip").hidden = false;
+        // 教學過程中隨時可以略過，不強迫觀眾完成全部步驟。
+        document.getElementById("tourSkip").hidden = !showSkip;
 
         tourOverlay.classList.add("active");
 
@@ -1702,8 +1645,6 @@
 
     function closeTour() {
         tourOverlay.classList.remove("active");
-        tourExtraHighlight.style.display = "none";
-        tourActionArrow.style.display = "none";
     }
 
     function showTourStep() {
@@ -1745,51 +1686,6 @@
         shadeBottom.style.width = width + "px";
         shadeBottom.style.height = (height - bottom) + "px";
 
-        // 第 3～5 步需要同時看見素材區與拼貼區，因此不使用大面積暗幕。
-        const needsCollageFocus = [2, 3, 4].includes(currentTourStep);
-        [shadeTop, shadeLeft, shadeRight, shadeBottom].forEach(shade => {
-            shade.style.display = needsCollageFocus ? "none" : "block";
-        });
-
-        // 第 3 步額外框住田野聲音素材；第 4 步額外框住相褒歌區。
-        let extraTargetId = null;
-        if (currentTourStep === 2) extraTargetId = "fieldMaterialsGrid";
-        if (currentTourStep === 3) extraTargetId = "sioSection";
-
-        if (extraTargetId) {
-            const extraTarget = document.getElementById(extraTargetId);
-            if (extraTarget) {
-                const extraRect = extraTarget.getBoundingClientRect();
-                tourExtraHighlight.style.display = "block";
-                tourExtraHighlight.style.left = Math.max(0, extraRect.left - 5) + "px";
-                tourExtraHighlight.style.top = Math.max(0, extraRect.top - 5) + "px";
-                tourExtraHighlight.style.width = Math.min(width, extraRect.right + 5) - Math.max(0, extraRect.left - 5) + "px";
-                tourExtraHighlight.style.height = Math.min(height, extraRect.bottom + 5) - Math.max(0, extraRect.top - 5) + "px";
-            }
-        } else {
-            tourExtraHighlight.style.display = "none";
-        }
-
-        // 明確指出下方拼貼區，提示拖曳位置或新增／移除位置。
-        if (needsCollageFocus) {
-            const collageTarget = document.getElementById("collagePanel");
-            if (collageTarget) {
-                const collageRect = collageTarget.getBoundingClientRect();
-                const arrowText = currentLang === "en"
-                    ? (currentTourStep === 4 ? "↓ Add or remove sounds here" : "↓ Drag sounds here")
-                    : (currentTourStep === 4 ? "↓ 在這裡新增或移除聲音" : "↓ 將聲音拖曳到這裡");
-                tourActionArrow.textContent = arrowText;
-                tourActionArrow.style.display = "block";
-                tourActionArrow.style.left = Math.max(
-                    100,
-                    Math.min(collageRect.left + collageRect.width / 2, width - 100)
-                ) + "px";
-                tourActionArrow.style.top = Math.max(8, collageRect.top + 8) + "px";
-            }
-        } else {
-            tourActionArrow.style.display = "none";
-        }
-
         tourStepCount.textContent =
             tr("step")(currentTourStep + 1, tourSteps.length);
 
@@ -1797,11 +1693,13 @@
         tourDescription.textContent = step.description;
 
         tourPrev.disabled = currentTourStep === 0;
+        tourNext.disabled = !completedTourSteps.has(currentTourStep);
+        tourNext.classList.toggle("task-complete", completedTourSteps.has(currentTourStep));
 
-        // 最後一步直接按頁面下方的「確認拼貼」開始播放，不顯示無作用的完成按鈕。
-        tourNext.hidden = currentTourStep === tourSteps.length - 1;
-        if (currentTourStep !== tourSteps.length - 1) {
-            updateTourNextButton();
+        if (currentTourStep === tourSteps.length - 1) {
+            tourNext.textContent = tr("finish");
+        } else {
+            tourNext.textContent = tr("next");
         }
 
         /* 提示框位置 */
@@ -1862,8 +1760,8 @@
     });
 
     tourNext.addEventListener("click", () => {
-        // 僅初次進入頁面時要求完成操作；從 ? 開啟的複習導覽可自由切換。
-        if (tourRequiresTasks && !completedTourSteps.has(currentTourStep)) return;
+        // 未完成目前操作前，不允許直接進入下一步。
+        if (!completedTourSteps.has(currentTourStep)) return;
 
         if (currentTourStep < getTourSteps().length - 1) {
             currentTourStep++;
@@ -1874,7 +1772,7 @@
     });
 
     document.getElementById("helpBtn").addEventListener("click", () => {
-        openTour(false);
+        openTour(true);
     });
 
     document.getElementById("tourSkip").addEventListener("click", closeTour);
