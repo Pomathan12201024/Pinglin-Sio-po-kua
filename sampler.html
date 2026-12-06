@@ -1208,6 +1208,9 @@
         .collage-actions .clear-btn,
         .collage-actions .random-btn { flex: 1 1 0; min-width: 0; padding-inline: 5px; }
         .collage-actions .confirm-btn { flex: 2.4 1 0; min-width: 0; padding-inline: 5px; }
+        .clear-btn:disabled, .random-btn:disabled, .sio-card:disabled,
+        .remove-item:disabled { opacity: .45; cursor: not-allowed; }
+        .edit-locked .remove-item { visibility: hidden; }
     </style>
 </head>
 
@@ -2087,12 +2090,26 @@
         updateSioCardStates();
     }
 
+    function collageLocked() { return collagePlaying || collageLoading; }
+
+    function updateCollageEditLock() {
+        const locked = collageLocked();
+        clearBtn.disabled = locked;
+        randomBtn.disabled = locked;
+        dropArea.classList.toggle("edit-locked", locked);
+        dropArea.querySelectorAll(".remove-item").forEach(btn => btn.disabled = locked);
+        updateSioCardStates();
+        if (locked) closeRandomModal();
+    }
+
     function updateSioCardStates() {
         const selectedSong = collageItems.find(item => item.type === "sio");
         document.querySelectorAll(".sio-card").forEach(card => {
             const isSelected = selectedSong && selectedSong.id === card.dataset.id;
             card.classList.toggle("selected", !!isSelected);
             card.classList.remove("unavailable");
+            card.disabled = collageLocked();
+            card.setAttribute("aria-disabled", String(collageLocked()));
             card.setAttribute("aria-pressed", isSelected ? "true" : "false");
             card.title = currentLang === "en" ? "Tap to select or replace" : "點選加入或更換";
         });
@@ -2101,6 +2118,7 @@
     function attachSioCardEvents(card, song) {
         let lastTap = 0;
         card.addEventListener("click", () => {
+            if (collageLocked()) return;
             const now = Date.now();
             if (now - lastTap < 350) return;
             lastTap = now;
@@ -2331,7 +2349,7 @@
 
             longPressTimer = setTimeout(() => {
                 if (pointerActive && activePointerId === event.pointerId) {
-                    if (moved || swiped) return;
+                    if (moved || swiped || collageLocked()) return;
                     longPressed = true;
                     dragging = true;
                     card.classList.add("dragging");
@@ -2360,6 +2378,8 @@
             ) {
                 moved = true;
             }
+
+            if (collageLocked() && dragging) { endPointer(); return; }
 
             /* 長按後移動才進入拖曳模式 */
             if (longPressed && moved) {
@@ -2550,6 +2570,7 @@
     ================================================= */
 
     function addToCollage(item, version) {
+        if (collageLocked()) return;
         const alreadyExists = collageItems.some(
             selected => selected.id === item.id && selected.version === version
         );
@@ -2644,7 +2665,7 @@
             tr("count")(collageItems.length);
 
         confirmBtn.disabled = collageItems.length === 0;
-        updateSioCardStates();
+        updateCollageEditLock();
     }
 
 
@@ -2656,6 +2677,7 @@
     ================================================= */
 
     function removeFromCollage(id, version) {
+        if (collageLocked()) return;
         const previousCount = collageItems.length;
         collageItems = collageItems.filter(
             item => !(item.id === id && item.version === version)
@@ -2691,6 +2713,7 @@
     ================================================= */
 
     function openRandomModal() {
+        if (collageLocked()) return;
         randomModal.classList.add("active");
         randomCancel.focus();
     }
@@ -2723,6 +2746,7 @@
     }
 
     function generateRandomCollage() {
+        if (collageLocked()) return;
         const candidates = materials.flatMap(item => [
             { item, version: "original" },
             { item, version: "processed" }
@@ -2756,7 +2780,7 @@
     randomBtn.addEventListener("click", openRandomModal);
     randomCancel.addEventListener("click", closeRandomModal);
     randomConfirm.addEventListener("click", () => {
-        if (collagePlaying || collageLoading) stopCollage();
+        if (collageLocked()) return;
         generateRandomCollage();
         closeRandomModal();
     });
@@ -2770,6 +2794,7 @@
     });
 
     clearBtn.addEventListener("click", () => {
+        if (collageLocked()) return;
         stopCollage();
 
         collageItems = [];
@@ -2826,11 +2851,10 @@
 
     function disposeCollagePlayers() {
         tonePlayers.forEach(player => {
-            try {
-                player.stop();
-                player.dispose();
-            } catch (error) {
-                console.warn("清理拼貼播放器時發生問題：", error);
+            // 每個清理動作獨立執行，避免 stop 失敗時跳過斷線與釋放。
+            for (const action of ["disconnect", "unsync", "stop", "dispose"]) {
+                try { player[action](); }
+                catch (error) { console.warn("清理拼貼播放器：" + action, error); }
             }
         });
 
@@ -2838,8 +2862,9 @@
     }
 
     function scheduleOneShot(player, atSeconds) {
+        const token = collagePlaybackToken;
         Tone.Transport.scheduleOnce(time => {
-            if (!collagePlaying) return;
+            if (!collagePlaying || token !== collagePlaybackToken) return;
             player.start(time);
         }, Math.max(0, atSeconds));
     }
@@ -2848,9 +2873,10 @@
         if (hitPlayers.length === 0) return;
 
         let previousHit = null;
+        const token = collagePlaybackToken;
 
         const scheduleNext = () => {
-            if (!collagePlaying) return;
+            if (!collagePlaying || token !== collagePlaybackToken) return;
 
             const interval = 8 + Math.random() * 10;
             const nextTime = Tone.Transport.seconds + interval;
@@ -2859,7 +2885,7 @@
             if (endSeconds !== null && nextTime >= endSeconds) return;
 
             Tone.Transport.scheduleOnce(time => {
-                if (!collagePlaying) return;
+                if (!collagePlaying || token !== collagePlaybackToken) return;
 
                 let candidates = hitPlayers.filter(player => player !== previousHit);
                 if (candidates.length === 0) candidates = hitPlayers;
@@ -2882,6 +2908,7 @@
 
         stopPreview();
         collageLoading = true;
+        updateCollageEditLock();
         confirmBtn.textContent = tr("stop");
         confirmBtn.classList.add("playing");
 
@@ -2950,7 +2977,7 @@
             if (hasVoice) {
                 // 相褒歌只播放一次，並以其音檔長度作為整段拼貼的終點。
                 Tone.Transport.scheduleOnce(time => {
-                    if (collagePlaying) voicePlayer.start(time);
+                    if (collagePlaying && playbackToken === collagePlaybackToken) voicePlayer.start(time);
                 }, 0);
 
                 // 短音效各播放一次，落在相褒歌全長的 35%–65% 區間。
@@ -2964,7 +2991,7 @@
 
                 // 相褒歌結束時，停止整個拼貼與所有排程。
                 Tone.Transport.scheduleOnce(() => {
-                    if (collagePlaying || collageLoading) stopCollage();
+                    if (playbackToken === collagePlaybackToken && collagePlaying) stopCollage();
                 }, voiceDuration);
             } else {
                 // 沒有選相褒歌時，保留手動停止模式。
@@ -2984,29 +3011,21 @@
             console.error("拼貼播放失敗：", error);
             alert(tr("collageError"));
 
-            Tone.Transport.stop();
-            Tone.Transport.cancel();
-            Tone.Transport.position = 0;
-            disposeCollagePlayers();
-
-            collageLoading = false;
-            collagePlaying = false;
-            confirmBtn.textContent = tr("confirm");
-            confirmBtn.classList.remove("playing");
+            stopCollage();
         }
     }
 
     function stopCollage() {
         collagePlaybackToken++;
         collageLoading = false;
-
-        Tone.Transport.stop();
-        Tone.Transport.cancel();
-        Tone.Transport.position = 0;
-
-        disposeCollagePlayers();
-
         collagePlaying = false;
+
+        // 先讓所有排程失效，即使 Transport 清理出錯也必須釋放播放器。
+        for (const cleanup of [() => Tone.Transport.stop(), () => Tone.Transport.cancel(), () => { Tone.Transport.position = 0; }]) {
+            try { cleanup(); } catch (error) { console.warn("清理拼貼排程：", error); }
+        }
+        disposeCollagePlayers();
+        updateCollageEditLock();
         confirmBtn.textContent = tr("confirm");
         confirmBtn.classList.remove("playing");
     }
