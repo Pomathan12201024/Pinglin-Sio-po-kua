@@ -2813,7 +2813,7 @@
 
        環境底音：持續循環
        短音效：播放一次，安排在相褒歌中段
-       Hit / Hi-hat：每 8–18 秒隨機觸發，避免連續重複同一種
+       Hit / Hi-hat：首次 2–4 秒（短段落提前），後續每 4–8 秒，不放回隨機抽選
        相褒歌：不循環，作為整段拼貼的播放長度
     ================================================= */
 
@@ -2873,34 +2873,33 @@
         if (hitPlayers.length === 0) return;
 
         let previousHit = null;
+        let remaining = [];
         const token = collagePlaybackToken;
 
-        const scheduleNext = () => {
+        function drawHit() {
+            if (remaining.length === 0) remaining = [...hitPlayers];
+            let candidates = remaining.filter(player => player !== previousHit);
+            if (candidates.length === 0) candidates = remaining;
+            const selected = candidates[Math.floor(Math.random() * candidates.length)];
+            remaining = remaining.filter(player => player !== selected);
+            previousHit = selected;
+            return selected;
+        }
+
+        const scheduleNext = (nextTime) => {
             if (!collagePlaying || token !== collagePlaybackToken) return;
-
-            const interval = 8 + Math.random() * 10;
-            const nextTime = Tone.Transport.seconds + interval;
-
-            // 有相褒歌時，只安排在相褒歌結束之前的 Hit。
             if (endSeconds !== null && nextTime >= endSeconds) return;
 
             Tone.Transport.scheduleOnce(time => {
                 if (!collagePlaying || token !== collagePlaybackToken) return;
-
-                let candidates = hitPlayers.filter(player => player !== previousHit);
-                if (candidates.length === 0) candidates = hitPlayers;
-
-                const selected = candidates[
-                    Math.floor(Math.random() * candidates.length)
-                ];
-
-                selected.start(time);
-                previousHit = selected;
-                scheduleNext();
+                drawHit().start(time);
+                scheduleNext(nextTime + 4 + Math.random() * 4);
             }, nextTime);
         };
 
-        scheduleNext();
+        // 短段落也至少安排一次 Hit（音檔長度大於零時）。
+        const firstTime = 2 + Math.random() * 2;
+        scheduleNext(endSeconds === null ? firstTime : Math.min(firstTime, endSeconds * 0.25));
     }
 
     async function startCollage() {
@@ -2986,7 +2985,7 @@
                     scheduleOneShot(player, voiceDuration * position);
                 });
 
-                // Hit 以 8–18 秒的隨機間隔出現，不建立固定拍點。
+                // Hit 首次提前觸發，後續以 4–8 秒隨機間隔出現，不建立固定拍點。
                 scheduleRandomHits(hitPlayers, voiceDuration);
 
                 // 相褒歌結束時，停止整個拼貼與所有排程。
